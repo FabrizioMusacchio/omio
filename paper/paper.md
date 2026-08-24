@@ -38,6 +38,7 @@ authors:
     orcid: 0000-0002-2749-7163
     affiliation: [1, 2]
   - name: Katharina Wolff
+    orcid: 0009-0009-9180-3549
     affiliation: 1
   - name: Martin Fuhrmann
     orcid: 0000-0001-7672-2913
