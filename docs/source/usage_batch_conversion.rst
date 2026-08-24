@@ -174,7 +174,7 @@ default), no folder-stack discovery is performed.
       folder_stacks     = ("FOV1",),
       merge_along_axis  = "T",
       zeropadding       = True,
-      output_folder_name = "omio_converted_FOV1",
+      output_folder_name= "omio_converted_FOV1",
       verbose           = True)
 
 In this example, OMIO searches each final ``TP005`` folder for child folders whose
@@ -248,10 +248,10 @@ the root error report contains an editable Python dictionary named
 .. code-block:: python
 
    result = om.batch_create_thorlabs_raw_yaml_templates(
-       project_root="my_project",
-       report_name="omio_batch_error_report_2026-08-20_12-00-00.txt",
-       overwrite_existing=False,
-       verbose=True)
+       project_root       = "my_project",
+       report_name        = "omio_batch_error_report_2026-08-20_12-00-00.txt",
+       overwrite_existing = False,
+       verbose            = True)
 
    print(f"Created YAML templates: {len(result.created)}")
    print(f"Skipped RAW files:      {len(result.skipped)}")

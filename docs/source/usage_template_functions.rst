@@ -34,9 +34,9 @@ as arguments:
 .. code-block:: python
 
    my_image, my_metadata = om.create_empty_image(
-       shape=(5, 10, 512, 512),
-       dtype=np.uint16,
-       return_metadata=True)
+       shape            = (5, 10, 512, 512),
+       dtype            = np.uint16,
+       return_metadata  = True)
 
    print(f"Failed to create empty image. Type of my_image is {type(my_image)} "
          f"and of my_metadata {type(my_metadata)}.")
@@ -53,9 +53,9 @@ and return ``None`` for both image and metadata.
 .. code-block:: python
 
    my_image, my_metadata = om.create_empty_image(
-       shape=(5, 20, 2, 512, 512),
-       dtype=np.uint16,
-       return_metadata=True)
+       shape            = (5, 20, 2, 512, 512),
+       dtype            = np.uint16,
+       return_metadata  = True)
 
    print(f"Created empty image with shape: {my_image.shape}, "
          f"dtype {my_image.dtype} and axes {my_metadata.get('axes', 'N/A')}.")
@@ -152,12 +152,12 @@ paths in the returned metadata.
    zarr_parent = "example_data/custom_created_images/"
 
    my_zarr_image, my_zarr_metadata = om.create_empty_image(
-       shape=(5, 20, 2, 512, 512),
-       dtype=np.uint16,
-       zarr_store="disk",
-       zarr_store_path=zarr_parent,
-       zarr_store_name="my_empty_image_zarr",
-       return_metadata=True)
+       shape            = (5, 20, 2, 512, 512),
+       dtype            = np.uint16,
+       zarr_store       = "disk",
+       zarr_store_path  = zarr_parent,
+       zarr_store_name  = "my_empty_image_zarr",
+       return_metadata  = True)
 
    print(f"Created disk-backed Zarr image with shape: {my_zarr_image.shape}")
    print(f"Zarr store path: {my_zarr_metadata['omio_zarr_store_path']}")

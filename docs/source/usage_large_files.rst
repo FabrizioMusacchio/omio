@@ -83,8 +83,8 @@ creates ``.omio_cache``:
 
    image_local_cache, metadata_local_cache = om.imread(
        fname,
-       zarr_store="disk",
-       zarr_store_path=local_cache_root)
+       zarr_store      = "disk",
+       zarr_store_path = local_cache_root)
 
    print(metadata_local_cache["omio_cache_folder"])
    print(metadata_local_cache["omio_zarr_store_path"])

@@ -229,9 +229,9 @@ You can also specify custom layer names for each channel in the image:
 .. code-block:: python
 
    om.open_in_napari(image, metadata, 
-                     image_name="my image",
-                     layer_names=["channel 0", "channel 1", "channel 2"],
-                     blending="additive")
+                     image_name  = "my image",
+                     layer_names = ["channel 0", "channel 1", "channel 2"],
+                     blending    = "additive")
 
 For demonstration purposes, we change the ``PhysicalSizeZ`` metadata entry to an
 incorrect value and re-open the image in Napari to see that Napari correctly rescales
