@@ -16,20 +16,26 @@ authors:
     corresponding: true
     affiliation: 1
   - name: Henrike Antony
+    orcid: 0009-0005-2955-7368
     affiliation: 1
   - name: Arush Baijal
+    orcid: 0009-0005-7475-7086
     affiliation: 1
   - name: Sophie Crux
+    orcid: 0000-0003-0270-4768
     affiliation: 1
   - name: Falko Fuhrmann
     affiliation: 1
   - name: Nala Gockel
+    orcid: 0009-0004-9464-0224
     affiliation: 1
   - name: Denise Marie Hoffmann
     affiliation: 1
   - name: Dilek Mercan
+    orcid: 0000-0001-9978-3655
     affiliation: 1
   - name: Felix Christopher Nebeling
+    orcid: 0000-0002-2749-7163
     affiliation: [1, 2]
   - name: Katharina Wolff
     affiliation: 1
