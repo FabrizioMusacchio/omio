@@ -44,8 +44,8 @@ along which to merge the images via the ``merge_along_axis`` argument:
 
    images_merged, metadata_merged = om.imread(
        fname_folder,
-       merge_multiple_files_in_folder=True,
-       merge_along_axis="T")
+       merge_multiple_files_in_folder = True,
+       merge_along_axis               = "T")
 
    print(f"Merged image shape: {images_merged.shape} "
          f"with axes {metadata_merged.get('axes', 'N/A')}")
@@ -64,8 +64,8 @@ will be zero-padded to match the largest image shape along each axis before merg
    fname_folder = "example_data/tif_dummy_data/tif_folder_with_multiple_files_unequal_shapes/"
    images_merged, metadata_merged = om.imread(
        fname_folder,
-       merge_multiple_files_in_folder=True,
-       merge_along_axis="T")
+       merge_multiple_files_in_folder = True,
+       merge_along_axis               = "T")
 
    print(f"Merged image shape: {images_merged.shape} "
          f"with axes {metadata_merged.get('axes', 'N/A')}")
@@ -82,9 +82,9 @@ In case ``zeropadding`` is set to ``False``, ``imread`` will not merge the image
 
    images_merged, metadata_merged = om.imread(
        fname_folder,
-       merge_multiple_files_in_folder=True,
-       merge_along_axis="T",
-       zeropadding=False)
+       merge_multiple_files_in_folder = True,
+       merge_along_axis               = "T",
+       zeropadding                    = False)
 
    print(f"type of merged images: {type(images_merged)},\n"
          f"type of merged metadata: {type(metadata_merged)}")
@@ -182,9 +182,9 @@ and specify the desired axis via ``merge_along_axis``:
 
    images_folder_stacks_merged, metadata_folder_stacks_merged = om.imread(
        fname_folder_stacks,
-       folder_stacks=True,
-       merge_folder_stacks=True,
-       merge_along_axis="T")
+       folder_stacks       = True,
+       merge_folder_stacks = True,
+       merge_along_axis    = "T")
 
    print(f"Merged image shape from folder stacks: "
          f"{images_folder_stacks_merged.shape} "
@@ -205,11 +205,11 @@ as otherwise the created sub-folder would be placed into the folder defined in `
 
    output_fnames_folder_stacks = om.imconvert(
        fname_folder_stacks,
-       folder_stacks=True,
-       merge_folder_stacks=True,
-       merge_along_axis="T",
-       relative_path="../omio_converted_FOV1",
-       return_fnames=True)
+       folder_stacks       = True,
+       merge_folder_stacks = True,
+       merge_along_axis    = "T",
+       relative_path       = "../omio_converted_FOV1",
+       return_fnames       = True)
 
    for ofname in output_fnames_folder_stacks:
        print(f"Converted file name from folder stacks: {ofname}")
