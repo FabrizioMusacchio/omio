@@ -135,8 +135,8 @@ settings before reusing the cache.
    # second call: reuses the existing validated disk cache instead of rebuilding it.
    image_cache_2, metadata_cache_2 = om.imread(
        fname,
-       zarr_store="disk",
-       reuse_disk_cache=True)
+       zarr_store       = "disk",
+       reuse_disk_cache = True)
    print(f"Second read shape: {image_cache_2.shape}, axes: {metadata_cache_2.get('axes', 'N/A')}")
    print(image_cache_2.attrs["omio_cache_info"]["source_path"])
 
@@ -150,14 +150,14 @@ the validated ``.omio_cache/<basename>.zarr`` store:
 
    image_cache_1, metadata_cache_1 = om.imread(
        fname,
-       zarr_store="disk",
-       zarr_store_path=local_cache_root)
+       zarr_store       = "disk",
+       zarr_store_path  = local_cache_root)
 
    image_cache_2, metadata_cache_2 = om.imread(
        fname,
-       zarr_store="disk",
-       zarr_store_path=local_cache_root,
-       reuse_disk_cache=True)
+       zarr_store       = "disk",
+       zarr_store_path  = local_cache_root,
+       reuse_disk_cache = True)
 
 If the source file changed, or if relevant settings such as explicit physical pixel
 size overrides no longer match, OMIO automatically falls back to rebuilding the cache
@@ -222,15 +222,15 @@ regular OME-TIFF file; only the export path avoids full Zarr materialization.
 
    image_large, metadata_large = om.imread(
        fname,
-       zarr_store="disk",
-       reuse_disk_cache=True)
+       zarr_store       = "disk",
+       reuse_disk_cache = True)
 
    output_files = om.imwrite(
        fname,
        image_large,
        metadata_large,
-       overwrite=True,
-       return_fnames=True)
+       overwrite        = True,
+       return_fnames    = True)
 
    image_roundtrip, metadata_roundtrip = om.imread(output_files[0])
    print(metadata_roundtrip["axes"])  # "TZCYX"
@@ -299,8 +299,8 @@ Zarr array, and the used axes order are also returned for further programmatic u
    napari_viewer, napari_layers, napari_datas, napari_axes = om.open_in_napari(
        image_large,
        metadata_large,
-       zarr_mode="zarr_dask",
-       returns=True)
+       zarr_mode = "zarr_dask",
+       returns   = True)
 
 After finishing the inspection, the temporary Zarr stores can be removed manually:
 
