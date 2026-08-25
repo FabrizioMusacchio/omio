@@ -36,7 +36,7 @@ authors:
     affiliation: 1
   - name: Felix Christopher Nebeling
     orcid: 0000-0002-2749-7163
-    affiliation: [1, 2]
+    affiliation: [1]
   - name: Katharina Wolff
     orcid: 0009-0009-9180-3549
     affiliation: 1
@@ -46,8 +46,6 @@ authors:
 affiliations:
  - name: German Center for Neurodegenerative Diseases (DZNE), Bonn, Germany
    index: 1
- - name: Department of Neurooncology, Center for Neurology, University Hospital Bonn, Bonn, Germany
-   index: 2
 date: 20 August 2026
 bibliography: paper.bib
 ---
