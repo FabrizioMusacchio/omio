@@ -101,11 +101,48 @@ All readers return:
 Metadata normalization and enforcement
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Metadata are normalized into a structured dictionary that includes axis
-information, full five dimensional shape, physical pixel sizes, temporal
-resolution, units, and structured provenance stored via OME MapAnnotations.
+OMIO normalizes a core set of metadata so downstream tools can read, process,
+and save images without interpreting vendor-specific metadata at every step.
+We found, that even within the same file format, different acquisitions or export workflows
+can populate different fields. The core set was chosen to support common
+microscopy workflows, with an initial focus on in vivo imaging.
 
-Non OME metadata are preserved and stored explicitly rather than discarded.
+**What OMIO returns** 
+
+The metadata dictionary describes the canonical
+``TZCYX`` layout through ``axes``, ``shape``, and ``SizeT``, ``SizeZ``,
+``SizeC``, ``SizeY``, and ``SizeX``. It contains spatial calibration
+(``PhysicalSizeX/Y/Z`` and units) and source-file provenance. Temporal
+calibration (``TimeIncrement`` and ``TimeIncrementUnit``) depends on the
+reader. Calibration values may be defaults or user overrides rather than
+values measured during acquisition.
+
+**What depends on the input format** 
+
+For CZI, OMIO extracts spatial calibration from the source metadata but does not 
+currently import channel names or time increments, even when present. For OME-TIFF,
+OMIO reads selected OME fields and collects existing ``MapAnnotation`` key-value 
+entries in ``metadata["Annotations"]``. The ImageJ TIFF and LSM readers can also 
+retain additional fields from their respective metadata dictionaries.
+
+**What OMIO writes**
+
+Non-core fields already collected by a reader, such as
+source-file provenance, can be stored in ``metadata["Annotations"]``.
+When writing OME-TIFF, OMIO creates new OME-XML with image dimensions,
+spatial calibration, and a time increment if provided. It writes the
+``Annotations`` entries as OME ``MapAnnotation`` key-value pairs. This is not
+a lossless metadata round trip, as fields that were not imported are not carried
+over, and annotations do not reproduce the original metadata structure. Keep
+the source files if your analysis needs acquisition details beyond this set.
+
+.. note::
+
+   OMIO is actively developed. We welcome requests for additional metadata
+   fields, representative example files, and code contributions. If a field is
+   missing from your workflow, see :doc:`how to contribute <contributing>`.
+   We also continuously update the library to improve metadata handling 
+   and support new formats.
 
 Controlled merging along semantic axes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
