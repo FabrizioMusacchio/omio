@@ -61,22 +61,21 @@ OMIO (*Open Microscopy Image I/O*) is an open-source Python library that provide
 Microscopy image analysis depends on correct interpretation of axes, voxel sizes, time increments, and provenance [@huisman2021]. These quantities are encoded differently across vendor formats and reader libraries, and errors can be silent: arrays may remain numerically plausible while channels, time points, or spatial axes are semantically wrong. OME and OME-TIFF address this at the format level [@Goldberg2005;@Linkert2010], and open bioimage informatics has long emphasized interoperable image data access [@Swedlow2009]. However, practical Python workflows often still require custom metadata heuristics and format-specific handling before image data can be analyzed reproducibly. OMIO targets microscopy researchers and tool developers who need heterogeneous image inputs to become standardized, OME-compatible, analysis-ready data without reimplementing these decisions in every downstream pipeline.
 
 ## State of the field
-Existing Python tools provide important but different layers of microscopy I/O functionality. `tifffile` [@tifffile2025] and `czifile` [@czifile2019] expose format-specific pixel and metadata access, while Bio-Formats [@bioformats2019] and `aicsimageio` [@aicsimageio2021] emphasize broad format coverage and framework-level abstraction. OMIO's contribution is complementary rather than duplicative: it builds on available readers where appropriate, but adds a lightweight, pure-Python semantic policy layer that enforces canonical axes, metadata normalization, explicit fallbacks, and deterministic OME-TIFF output. This design choice reflects OMIO's aim to standardize the interface between microscopy file access and reproducible downstream analysis rather than to replace existing reader libraries. Table 1 summarizes this scope across selected Python microscopy I/O packages.
+Existing Python tools provide important but different layers of microscopy I/O functionality. `tifffile` [@tifffile2025] and `czifile` [@czifile2019] provide format-specific access, while Bio-Formats [@bioformats2019] covers a broad range of microscopy formats. BioIO [@bioio], the successor to AICSImageIO [@aicsimageio2021], provides a common interface through format-specific plugins, exposes images in a standard five-axis `TCZYX` layout, supports lazy access with Dask, and can write OME-TIFF with a plugin. OMIO's contribution is complementary rather than duplicative. It builds on available readers where appropriate, but adds a lightweight, pure-Python semantic policy layer that enforces canonical axes, metadata normalization, explicit fallbacks, and deterministic OME-TIFF output. This design choice reflects OMIO's aim to standardize the interface between microscopy file access and reproducible downstream analysis rather than to replace existing reader libraries. Table 1 summarizes this scope across selected Python microscopy I/O packages.
 
 **Table 1.** Comparison of selected Python microscopy I/O packages and capabilities.
 
-| Capability | tifffile | czifile | aicsimageio | Bio-Formats | OMIO |
+| Capability | tifffile | czifile | BioIO | Bio-Formats | OMIO |
 |------------|----------|---------|-------------|-------------|------|
-| TIFF / OME-TIFF I/O | yes | no | yes | yes | yes |
-| CZI I/O | no | yes | yes | yes | yes |
-| LSM I/O | yes | no | yes | yes | yes |
-| Thorlabs RAW I/O | no | no | no | no | yes |
-| Canonical axes handling | no | no | no | no | yes |
-| Missing axes handling | no | no | no | no | yes |
-| Voxel-size units | partial | partial | yes | yes | yes |
-| Zarr / lazy workflows | partial | no | partial | partial | yes |
-| OME-TIFF write policy | partial | no | partial | yes | yes |
-| BIDS-like batch processing | no | no | no | partial | yes |
+| TIFF / OME-TIFF input | yes | no | plugin | yes | yes |
+| CZI input | no | yes | plugin | yes | yes |
+| LSM input | yes | no | Bio-Formats plugin | yes | yes |
+| Thorlabs RAW input | no | no | not listed | no | yes |
+| Default 5D array layout | varies | varies | `TCZYX` | varies | `TZCYX` |
+| Voxel-size units | partial | partial | source metadata | yes | yes |
+| Zarr / lazy workflows | partial | no | Zarr / Dask | partial | yes |
+| OME-TIFF output | yes | no | plugin | yes | yes |
+| BIDS-like batch processing | no | no | not listed | partial | yes |
 
 ## Software design
 OMIO implements a constrained read-normalize-write pipeline exposed through a compact public API:
