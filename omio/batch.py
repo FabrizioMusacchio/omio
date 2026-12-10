@@ -452,6 +452,8 @@ def _write_local_batch_error_report(report_dir: Path,
         handle.write(f"Error: {error.exception_type}: {error.message}\n")
         if error.output_path is not None:
             handle.write(f"Output path: {error.output_path}\n")
+        if "incomplete_output_path" in error.extra:
+            handle.write(f"Incomplete output: {error.extra['incomplete_output_path']}\n")
         if error.input_path.suffix.lower() == ".raw":
             handle.write(f"Template metadata defaults: {raw_template_metadata!r}\n")
         handle.write("\n")
@@ -1600,6 +1602,10 @@ def bids_batch_process(project_root: str | Path,
                     extra: dict[str, Any] | None = None) -> BatchErrorRecord:
         exception_type = type(exc).__name__ if exc is not None else "BatchError"
         error_message = str(exc) if exc is not None else str(message or "")
+        error_extra = dict(extra or {})
+        incomplete_path = getattr(exc, "incomplete_path", None)
+        if incomplete_path is not None:
+            error_extra["incomplete_output_path"] = str(incomplete_path)
         return BatchErrorRecord(
             timestamp=timestamp,
             input_path=record.image_path,
@@ -1611,7 +1617,7 @@ def bids_batch_process(project_root: str | Path,
             tag_folders=record.tag_folders,
             output_dir=output_dir,
             output_path=output_path,
-            extra=dict(extra or {}))
+            extra=error_extra)
 
     for record in records:
         output_dir = _resolve_batch_output_dir(record.output_scope_dir, output_folder_name)
