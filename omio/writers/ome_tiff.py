@@ -11,6 +11,28 @@ ported to modularized structure: August 2026
 from ..core import *
 from ..cache import *
 # %% OME-TIFF WRITER FUNCTIONS
+class OMIOWriteError(RuntimeError):
+    """Writing failed after an incomplete OME-TIFF was retained on disk."""
+
+    def __init__(self, message, *, incomplete_path, output_path):
+        super().__init__(message)
+        self.incomplete_path = incomplete_path
+        self.output_path = output_path
+
+
+def _incomplete_ome_tiff_path(path):
+    """Choose an unused error name without replacing an earlier failed output."""
+
+    suffix = ".ome.tif"
+    stem = path[:-len(suffix)] if path.endswith(suffix) else path
+    candidate = f"{stem}_OMIO_ERROR{suffix}"
+    index = 1
+    while os.path.lexists(candidate):
+        candidate = f"{stem}_{index:03d}_OMIO_ERROR{suffix}"
+        index += 1
+    return candidate
+
+
 def _estimate_compressed_size(image, sample_fraction=0.001, compression_level=3):
     """
     Estimate the compressed size of an image array using sampling and zlib.
@@ -78,10 +100,9 @@ def _check_bigtiff(image, compression_level=3):
     """
     Determine whether BigTIFF should be used for writing an image.
 
-    This helper decides whether an image exceeds the practical size limits of
-    standard TIFF files and therefore requires the BigTIFF format. The decision is
-    based first on the uncompressed in-memory size and, if that exceeds the limit,
-    optionally refined using an estimate of the compressed size.
+    This helper selects BigTIFF whenever the uncompressed image exceeds the
+    practical size limit of standard TIFF files. A compression estimate cannot
+    safely rule out a larger output file when image content varies across planes.
 
     The threshold used corresponds to the maximum addressable size of classic TIFF
     files, reduced by a safety margin.
@@ -91,9 +112,8 @@ def _check_bigtiff(image, compression_level=3):
     image : np.ndarray or zarr.core.array.Array
         Image data to be evaluated.
     compression_level : int, optional
-        Compression level passed to the internal compressed-size estimator.
-        This value is forwarded to `_estimate_compressed_size` and should be in the
-        range supported by zlib (0 to 9). Default is 3.
+        Retained for compatibility with existing callers; it does not affect the
+        BigTIFF decision.
 
     Returns
     -------
@@ -101,32 +121,8 @@ def _check_bigtiff(image, compression_level=3):
         True if the image should be written as BigTIFF, False if standard TIFF is
         sufficient.
 
-    Notes
-    -----
-    * The initial decision is based on the raw in-memory size ``image.nbytes``.
-    * If the raw size exceeds the TIFF limit, a compressed-size estimate is used as
-    a secondary check. If the estimated compressed size falls below the limit,
-    BigTIFF is not required.
-    * The compressed-size estimate is heuristic and may misclassify borderline
-    cases depending on image content and compression behavior.
     """
-    # (2**32 - 2**25)/1024**3  # in GB
-    # estimated_size/1024**3   # in GB
-
-    # check, whether image size is larger than 4GB:
-    if image.nbytes  > 2**32 - 2**25:
-        use_bigtiff = True
-    else:
-        use_bigtiff = False
-
-    # check, whether the estimated size after compression is smaller than the maximum 
-    # size of a normal tif file (if so, reset use_bigtiff to False):
-    if use_bigtiff:
-        estimated_size = _estimate_compressed_size(image, sample_fraction=0.001,compression_level=compression_level)
-        if estimated_size  < 2**32 - 2**25:
-            use_bigtiff = False
-    
-    return use_bigtiff
+    return bool(image.nbytes > 2**32 - 2**25)
 
 # function to check and modify output filename if it already exists:
 def _check_fname_out(fname_out, overwrite):
@@ -496,11 +492,15 @@ def imwrite(fname: str,
     ------
     ValueError
         If `images` and `metadatas` have different lengths.
+    OMIOWriteError
+        If TIFF writing fails after creating a file. The incomplete file is kept
+        with ``_OMIO_ERROR`` before ``.ome.tif``; its path is available as
+        ``incomplete_path`` and included in the exception message.
 
     Notes
     -----
     * BigTIFF selection is determined by `_check_bigtiff`, using the uncompressed
-      array size and, if needed, an estimated compressed size.
+      array size and a safety margin below the classic TIFF size limit.
     * NumPy-backed inputs are normalized by `_normalize_axes_for_ometiff` (currently
       removing a singleton ``"S"`` axis) and then permuted into the writer's target
       axis order before writing.
@@ -675,18 +675,46 @@ def imwrite(fname: str,
             "imagej": False,
             "bigtiff": use_bigtiff,
         }
-        if isinstance(image, zarr.core.array.Array):
-            tifffile.imwrite(
-                fname_out_stack,
-                data=image_ome,
-                shape=image_ome_shape,
-                dtype=image_ome_dtype,
-                **imwrite_kwargs)
-        else:
-            tifffile.imwrite(
-                fname_out_stack,
-                image_ome,
-                **imwrite_kwargs)
+        try:
+            previous_stat = os.stat(fname_out_stack) if os.path.exists(fname_out_stack) else None
+            if isinstance(image, zarr.core.array.Array):
+                tifffile.imwrite(
+                    fname_out_stack,
+                    data=image_ome,
+                    shape=image_ome_shape,
+                    dtype=image_ome_dtype,
+                    **imwrite_kwargs)
+            else:
+                tifffile.imwrite(
+                    fname_out_stack,
+                    image_ome,
+                    **imwrite_kwargs)
+        except Exception as exc:
+            if not os.path.isfile(fname_out_stack):
+                raise
+            current_stat = os.stat(fname_out_stack)
+            if previous_stat is not None and (
+                current_stat.st_ino, current_stat.st_size, current_stat.st_mtime_ns
+            ) == (
+                previous_stat.st_ino, previous_stat.st_size, previous_stat.st_mtime_ns
+            ):
+                raise
+            error_path = _incomplete_ome_tiff_path(fname_out_stack)
+            try:
+                os.rename(fname_out_stack, error_path)
+            except OSError as rename_exc:
+                raise OMIOWriteError(
+                    f"OME-TIFF writing failed ({type(exc).__name__}: {exc}); "
+                    f"could not rename incomplete output {fname_out_stack}: {rename_exc}",
+                    incomplete_path=fname_out_stack,
+                    output_path=fname_out_stack,
+                ) from exc
+            raise OMIOWriteError(
+                f"OME-TIFF writing failed ({type(exc).__name__}: {exc}); "
+                f"incomplete output retained at {error_path}",
+                incomplete_path=error_path,
+                output_path=fname_out_stack,
+            ) from exc
         fnames_written.append(fname_out_stack)
     if return_fnames:
         return fnames_written
