@@ -586,25 +586,18 @@ class DummyImage:
     def __init__(self, nbytes):
         self.nbytes = nbytes
 
-def test_check_bigtiff_large_uncompressed_requires_bigtiff(monkeypatch):
+def test_check_bigtiff_large_uncompressed_requires_bigtiff():
     class DummyImage:
         def __init__(self, nbytes):
             self.nbytes = nbytes
 
     img = DummyImage(nbytes=2**32)
 
-    limit = 2**32 - 2**25
-
-    def fake_estimate(image, sample_fraction=0.001, compression_level=3):
-        return limit + 1  # bleibt über Limit
-
-    monkeypatch.setattr("omio.writers.ome_tiff._estimate_compressed_size", fake_estimate)
-
     use_bigtiff = _check_bigtiff(img, compression_level=3)
 
     assert use_bigtiff is True
     
-def test_check_bigtiff_large_but_compressible_resets_flag(monkeypatch):
+def test_check_bigtiff_large_but_compressible_still_requires_bigtiff(monkeypatch):
     class DummyImage:
         def __init__(self, nbytes):
             self.nbytes = nbytes
@@ -618,22 +611,7 @@ def test_check_bigtiff_large_but_compressible_resets_flag(monkeypatch):
 
     use_bigtiff = _check_bigtiff(img, compression_level=3)
 
-    assert use_bigtiff is False
-
-def test_check_bigtiff_invalid_compression_level_propagates(monkeypatch):
-    class DummyImage:
-        def __init__(self, nbytes):
-            self.nbytes = nbytes
-
-    img = DummyImage(nbytes=2**32)
-
-    def fake_estimate(image, sample_fraction=0.001, compression_level=99):
-        raise zlib.error("Bad compression level")
-
-    monkeypatch.setattr("omio.writers.ome_tiff._estimate_compressed_size", fake_estimate)
-
-    with pytest.raises(zlib.error):
-        _check_bigtiff(img, compression_level=99)
+    assert use_bigtiff is True
 
 # _estimate_compressed_size tests:
 def _make_zarr_array(data: np.ndarray, chunks=None):
@@ -4131,6 +4109,97 @@ def test_write_ometiff_single_writes_file_and_returns_fname(tmp_path):
         assert f'SizeZ="{img.shape[1]}"' in ome
         assert f'SizeT="{img.shape[0]}"' in ome
 
+def test_write_ometiff_large_logical_stack_uses_bigtiff(tmp_path, monkeypatch):
+    # A broadcast view exercises the 4 GiB decision without allocating 4 GiB.
+    image = np.broadcast_to(np.zeros(1, dtype=np.uint8), (1, 1, 1, 65536, 65536))
+    metadata = {
+        "axes": "TZCYX",
+        "SizeT": 1,
+        "SizeZ": 1,
+        "SizeC": 1,
+        "SizeY": 65536,
+        "SizeX": 65536,
+        "PhysicalSizeX": 1.0,
+        "PhysicalSizeY": 1.0,
+        "PhysicalSizeZ": 1.0,
+    }
+    written = []
+
+    def fake_imwrite(path, data, **kwargs):
+        written.append((path, data.shape, kwargs["bigtiff"]))
+
+    monkeypatch.setattr("omio.writers.ome_tiff.tifffile.imwrite", fake_imwrite)
+    imwrite(str(tmp_path / "large.ome.tif"), image, metadata, verbose=False)
+
+    assert written == [(str(tmp_path / "large.ome.tif"),
+                        (1, 1, 1, 65536, 65536), True)]
+
+def test_write_ometiff_failure_retains_partial_file_with_error_suffix(tmp_path, monkeypatch):
+    image, metadata = _make_image_and_metadata()
+    output = tmp_path / "failed.ome.tif"
+    error_output = tmp_path / "failed_OMIO_ERROR.ome.tif"
+
+    def failing_imwrite(path, data, **kwargs):
+        Path(path).write_bytes(b"incomplete TIFF")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("omio.writers.ome_tiff.tifffile.imwrite", failing_imwrite)
+
+    with pytest.raises(RuntimeError, match="incomplete output retained") as caught:
+        imwrite(str(output), image, metadata, verbose=False)
+
+    assert not output.exists()
+    assert error_output.read_bytes() == b"incomplete TIFF"
+    assert caught.value.incomplete_path == str(error_output)
+    assert str(error_output) in str(caught.value)
+    assert isinstance(caught.value.__cause__, OSError)
+
+def test_write_ometiff_failure_keeps_previous_error_output(tmp_path, monkeypatch):
+    image, metadata = _make_image_and_metadata()
+    output = tmp_path / "failed.ome.tif"
+    previous_error = tmp_path / "failed_OMIO_ERROR.ome.tif"
+    previous_error.write_bytes(b"previous failure")
+
+    def failing_imwrite(path, data, **kwargs):
+        Path(path).write_bytes(b"new failure")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("omio.writers.ome_tiff.tifffile.imwrite", failing_imwrite)
+
+    with pytest.raises(RuntimeError) as caught:
+        imwrite(str(output), image, metadata, verbose=False)
+
+    assert previous_error.read_bytes() == b"previous failure"
+    assert (tmp_path / "failed_001_OMIO_ERROR.ome.tif").read_bytes() == b"new failure"
+    assert caught.value.incomplete_path.endswith("failed_001_OMIO_ERROR.ome.tif")
+
+def test_write_ometiff_failure_without_partial_file_preserves_original_error(tmp_path, monkeypatch):
+    image, metadata = _make_image_and_metadata()
+
+    def failing_imwrite(path, data, **kwargs):
+        raise OSError("write could not start")
+
+    monkeypatch.setattr("omio.writers.ome_tiff.tifffile.imwrite", failing_imwrite)
+
+    with pytest.raises(OSError, match="write could not start"):
+        imwrite(str(tmp_path / "failed.ome.tif"), image, metadata, verbose=False)
+    assert not list(tmp_path.iterdir())
+
+def test_write_ometiff_failure_before_overwrite_keeps_existing_output(tmp_path, monkeypatch):
+    image, metadata = _make_image_and_metadata()
+    output = tmp_path / "existing.ome.tif"
+    output.write_bytes(b"previous valid output")
+
+    def failing_imwrite(path, data, **kwargs):
+        raise OSError("write could not start")
+
+    monkeypatch.setattr("omio.writers.ome_tiff.tifffile.imwrite", failing_imwrite)
+
+    with pytest.raises(OSError, match="write could not start"):
+        imwrite(str(output), image, metadata, overwrite=True, verbose=False)
+    assert output.read_bytes() == b"previous valid output"
+    assert not (tmp_path / "existing_OMIO_ERROR.ome.tif").exists()
+
 def test_write_ometiff_writes_mapannotation_from_annotations_dict(tmp_path):
     img, md = _make_image_and_metadata(annotations={"Experiment": "MSD", "Namespace": "omio:metadata"})
 
@@ -5666,6 +5735,30 @@ def test_bids_batch_process_save_error_is_reported(tmp_path):
     assert len(result.failed) == 1
     assert result.failed[0].stage == "save"
     assert "OSError: disk full" in result.report_path.read_text(encoding="utf-8")
+
+def test_bids_batch_process_reports_retained_incomplete_output(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    _touch_flexible_batch_image(project, "ID001", "TP000", "a.tif")
+
+    def failing_imwrite(path, data, **kwargs):
+        Path(path).write_bytes(b"incomplete TIFF")
+        raise OSError("disk full")
+
+    monkeypatch.setattr("omio.writers.ome_tiff.tifffile.imwrite", failing_imwrite)
+    result = bids_batch_process(
+        project,
+        tag_folder_levels=[("TP",)],
+        load_func=_flexible_batch_load_ok,
+        process_func=_flexible_batch_process_ok,
+        verbose=False)
+
+    assert len(result.failed) == 1
+    error_path = project / "ID001" / "TP000" / "omio_converted" / "a_omio_converted_OMIO_ERROR.ome.tif"
+    assert error_path.read_bytes() == b"incomplete TIFF"
+    assert result.failed[0].extra["incomplete_output_path"] == str(error_path)
+    assert str(error_path) in result.error_report_path.read_text(encoding="utf-8")
+    local_report = result.local_error_report_paths[0].read_text(encoding="utf-8")
+    assert f"Incomplete output: {error_path}" in local_report
 
 def test_bids_batch_process_run_report_is_updated(tmp_path):
     project = tmp_path / "project"
