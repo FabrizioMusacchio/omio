@@ -7,13 +7,27 @@ Each release is also archived on Zenodo for long-term preservation and citation 
 
 [![Zenodo Archive](https://img.shields.io/badge/Zenodo%20Archive-10.5281%2Fzenodo.18030883-blue)](https://doi.org/10.5281/zenodo.18030883)
 
-<!-- ---
+<!-- ### 🔜 OMIO v0.3.2 - UNRELEASED -->
 
-### 🔜 OMIO v0.3.1 - UNRELEASED -->
+---
+
+### 🚀 OMIO v0.3.1
+
+Dec 10, 2026
+
+#### 📃 Changes
+##### 🧩 Changed
+* Large stacks now use BigTIFF whenever their uncompressed size exceeds the classic TIFF safety threshold; a small compression sample can no longer switch BigTIFF off.
+* If OME-TIFF writing fails after creating a file, OMIO retains it with `_OMIO_ERROR` before `.ome.tif` and includes its path in the raised error and OMIO batch error reports.
+
+##### 🧪 Testing and robustness
+* Added regression tests for BigTIFF selection and retained incomplete OME-TIFF outputs.
 
 ---
 
 ### 🚀 OMIO v0.3.0
+
+Aug 20, 2026
 
 This is a major refactor of OMIO's internal structure and batch-processing API. OMIO is now fully organized into focused internal modules for core helpers, cache handling, readers, writers, viewer integration, conversion, templates, and batch processing. This enables more maintainable code, better test coverage, and a more flexible public API for, e.g., adding new readers or custom batch-processing workflows.
 
