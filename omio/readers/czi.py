@@ -12,6 +12,77 @@ ported to modularized structure: August 2026
 from ..core import *
 from ..cache import *
 # %% CZI FUNCTIONS
+class CziDirectoryMismatchError(ValueError):
+    """The CZI image directory omits or misreferences image subblocks."""
+
+
+def _validate_czi_subblock_directory(fname):
+    """Reject CZI files whose indexed image blocks differ from physical blocks.
+
+    Scan segment headers only; pixel data are not decoded. CZI XML dimensions may
+    describe the planned acquisition and are not used as an integrity criterion.
+    """
+    with czi.CziFile(fname) as czi_file:
+        directory = czi_file.subblock_directory
+        indexed_entries = {entry.file_position: entry for entry in directory}
+        indexed_positions = set(indexed_entries)
+        physical_positions = set()
+        z_by_tc = {}
+        physical_count = 0
+        conflicting_headers = 0
+        for subblock in czi_file.segments("ZISRAWSUBBLOCK"):
+            physical_count += 1
+            position = subblock.segment.offset
+            physical_positions.add(position)
+            entry = subblock.directory_entry
+            indexed_entry = indexed_entries.get(position)
+            if indexed_entry is not None and (
+                indexed_entry.dims,
+                indexed_entry.start,
+                indexed_entry.shape,
+                indexed_entry.stored_shape,
+                indexed_entry.pixel_type,
+                indexed_entry.compression,
+                indexed_entry.scene_index,
+                indexed_entry.mosaic_index,
+            ) != (
+                entry.dims,
+                entry.start,
+                entry.shape,
+                entry.stored_shape,
+                entry.pixel_type,
+                entry.compression,
+                entry.scene_index,
+                entry.mosaic_index,
+            ):
+                conflicting_headers += 1
+            coordinates = dict(zip(entry.dims, entry.start))
+            key = (coordinates.get("T", 0), coordinates.get("C", 0))
+            z_by_tc.setdefault(key, set()).add(coordinates.get("Z", 0))
+
+    if (len(directory) == physical_count
+            and indexed_positions == physical_positions
+            and conflicting_headers == 0):
+        return
+
+    unindexed = len(physical_positions - indexed_positions)
+    missing = len(indexed_positions - physical_positions)
+    observed = "; ".join(
+        f"T={t}/C={channel}: {len(z_values)} Z"
+        for (t, channel), z_values in sorted(z_by_tc.items())[:6]
+    )
+    if len(z_by_tc) > 6:
+        observed += "; ..."
+    raise CziDirectoryMismatchError(
+        f"CZI image directory mismatch in {fname}: {len(directory)} indexed "
+        f"subblocks, {physical_count} physical subblocks "
+        f"({unindexed} unindexed, {missing} missing, "
+        f"{conflicting_headers} conflicting headers). Observed: {observed}. "
+        "Open the CZI in Fiji, verify T/Z/C dimensions and image data, "
+        "then export as OME-TIFF and use that file."
+    )
+
+
 def _get_primary_czi_scene(czi_file):
     """
     Return the first available scene object from a ``czifile.CziFile``.
@@ -173,6 +244,8 @@ def read_czi(fname, physicalsize_xyz=None, pixelunit="micron", zarr_store=None,
     ------
     ValueError
         If `zarr_store` is not one of {None, "memory", "disk"}.
+    CziDirectoryMismatchError
+        If the CZI image directory does not match the physical image subblocks.
 
     Notes
     -----
@@ -205,6 +278,10 @@ def read_czi(fname, physicalsize_xyz=None, pixelunit="micron", zarr_store=None,
         physicalsize_xyz_ext = tuple(float(v) for v in physicalsize_xyz)
         set_input_pixelsize = True
     cache_override = physicalsize_xyz_ext if set_input_pixelsize else None
+
+    # Validate before reading or reusing a cache, so a stale directory cannot
+    # silently turn an incomplete acquisition into a smaller valid-looking stack.
+    _validate_czi_subblock_directory(fname)
 
     if zarr_store == "disk" and reuse_disk_cache:
         cached_image, cached_metadata = _try_reuse_disk_cache(
