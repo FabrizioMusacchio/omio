@@ -51,6 +51,16 @@ calls the ``read_czi`` function based on the ``czifile`` library.
    :target: _static/figures/open_xt-scan-lsm980_in_napari.jpg
    :alt: CZI sample file opened in napari
 
+.. important:: **CZI directory mismatch**
+
+   Before reading a CZI, OMIO compares its image directory with the image
+   subblocks present in the file. If they differ, OMIO raises an error instead
+   of returning an incomplete stack. This can occur after an interrupted
+   acquisition. XML dimensions alone do not trigger this error because they may
+   describe a planned acquisition. Open the CZI in Fiji, verify the T/Z/C
+   dimensions and image data, then export it as OME-TIFF and use the checked
+   export as input.
+
 
 Reading Thorlabs RAW files
 ----------------------------

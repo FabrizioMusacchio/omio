@@ -213,6 +213,8 @@ OMIO writes two persistent report types into ``project_root``:
   across runs and keep a per-file run history.
 * ``omio_batch_error_report_<timestamp>.txt`` is written only when failures
   occurred. Shorter local error reports are also written next to affected files.
+  A CZI image-directory mismatch is recorded as a load error; see
+  :doc:`usage_file_format_supported` for the CZI recovery guidance.
 
 The human-readable run report looks like this::
 
