@@ -7,7 +7,23 @@ Each release is also archived on Zenodo for long-term preservation and citation 
 
 [![Zenodo Archive](https://img.shields.io/badge/Zenodo%20Archive-10.5281%2Fzenodo.18030883-blue)](https://doi.org/10.5281/zenodo.18030883)
 
-<!-- ### 🔜 OMIO v0.3.2 - UNRELEASED -->
+<!-- ### 🔜 OMIO v0.3.3 - UNRELEASED -->
+
+---
+
+### 🚀 OMIO v0.3.2
+
+Dec 11, 2026
+
+#### 📃 Changes
+##### 🧩 Changed
+* CZI reads now check image-directory entries against physical image subblocks and their headers before loading data or reusing a disk cache. Mismatches raise a diagnostic error instead of silently returning an undersized stack; batch runs record the error at the load stage. We introduce this for cases, where the directory entries may not accurately reflect the underlying image data. This can happen, for example, when an image stack was aborted during acquisition. In such cases, the read will fail early with a clear diagnostic message. To rescue the file, we recommend to open it in Fiji with Bio-Formats, check whether its axes (Channels, Time, Z, etc.) are correct, and export it to OME-TIFF; in your subsequent analysis, use the exported OME-TIFF file and archive or at least move the 'corrupted' CZI file from the working directory.
+
+##### 📚 Documentation
+* Documented the CZI directory-mismatch policy and the verified Fiji-to-OME-TIFF export workflow.
+
+##### 🧪 Testing and robustness
+* Added regression coverage for mismatched CZI directories and batch error reporting.
 
 ---
 
