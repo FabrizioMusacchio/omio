@@ -63,6 +63,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import tifffile
+import czifile
 import zarr
 import yaml
 import warnings
@@ -2488,6 +2489,47 @@ def test_read_tif_real_lsm_pagination_behavior_if_present(tmp_path):
 def _czi_fixture_path() -> Path:
     return Path(__file__).resolve().parent / "test_images" / "xt-scan-lsm980.czi"
 
+def _czi_fixture_with_incomplete_directory(tmp_path: Path) -> Path:
+    """Keep the image blocks but make the directory index only its first entry."""
+    source = _czi_fixture_path()
+    if not source.exists():
+        pytest.skip(f"Missing test fixture file: {source}")
+    output = tmp_path / "incomplete_directory.czi"
+    contents = bytearray(source.read_bytes())
+    with czifile.CziFile(str(source)) as czi_file:
+        directory = next(czi_file.segments("ZISRAWDIRECTORY"))
+        count_offset = directory.segment.data_offset
+    contents[count_offset:count_offset + 4] = (1).to_bytes(4, "little", signed=True)
+    output.write_bytes(contents)
+    return output
+
+def test_read_czi_detects_unindexed_image_subblocks(tmp_path):
+    source = _czi_fixture_with_incomplete_directory(tmp_path)
+
+    with pytest.raises(ValueError, match="1 indexed subblocks, 150 physical subblocks") as caught:
+        read_czi(str(source), verbose=False)
+
+    assert "149 unindexed" in str(caught.value)
+    assert "Open the CZI in Fiji" in str(caught.value)
+
+def test_read_czi_detects_conflicting_directory_coordinates(tmp_path):
+    source = _czi_fixture_path()
+    if not source.exists():
+        pytest.skip(f"Missing test fixture file: {source}")
+    output = tmp_path / "conflicting_coordinates.czi"
+    contents = bytearray(source.read_bytes())
+    with czifile.CziFile(str(source)) as czi_file:
+        entry = czi_file.subblock_directory[0]
+        dimensions = contents[entry.offset + 32:entry.offset + entry.storage_size]
+        t_offset = dimensions.find(b"T\x00\x00\x00")
+        assert t_offset >= 0
+        start_offset = entry.offset + 32 + t_offset + 4
+    contents[start_offset:start_offset + 4] = (99).to_bytes(4, "little", signed=True)
+    output.write_bytes(contents)
+
+    with pytest.raises(ValueError, match="1 conflicting headers"):
+        read_czi(str(output), verbose=False)
+
 def test_read_czi_invalid_zarr_store_raises():
     with pytest.raises(ValueError):
         read_czi("dummy.czi", zarr_store="nope", verbose=False)
@@ -2569,7 +2611,7 @@ def test_read_czi_zarr_disk_creates_cache(tmp_path):
     assert cache_dir.exists()
     assert any(p.suffix == ".zarr" for p in cache_dir.iterdir())
 
-def test_read_czi_reuse_disk_cache_avoids_rereading_source(tmp_path, monkeypatch):
+def test_read_czi_reuse_disk_cache_avoids_rereading_pixels(tmp_path, monkeypatch):
     src = _czi_fixture_path()
     if not src.exists():
         pytest.skip(f"Missing test fixture file: {src}")
@@ -2584,12 +2626,7 @@ def test_read_czi_reuse_disk_cache_avoids_rereading_source(tmp_path, monkeypatch
         lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CZI source should not be reread")),
     )
 
-    class FailCziFile:
-        def __init__(self, *args, **kwargs):
-            raise AssertionError("CZI metadata source should not be reopened")
-
-    monkeypatch.setattr("omio.readers.czi.czi.CziFile", FailCziFile)
-
+    # The source is still opened for directory validation before cache reuse.
     image2, md2 = read_czi(str(dst), zarr_store="disk", reuse_disk_cache=True, verbose=False)
 
     assert isinstance(image2, zarr.core.array.Array)
@@ -2638,6 +2675,7 @@ def test_read_czi_accepts_new_czifile_scene_axes_and_asdict_metadata(monkeypatch
             }
 
     monkeypatch.setattr("omio.readers.czi.czi.CziFile", FakeCziFile)
+    monkeypatch.setattr("omio.readers.czi._validate_czi_subblock_directory", lambda fname: None)
 
     image, md = read_czi(str(dummy), zarr_store=None, verbose=False)
 
@@ -2688,6 +2726,7 @@ def test_read_czi_falls_back_to_legacy_axes_and_raw_metadata(monkeypatch, tmp_pa
             }
 
     monkeypatch.setattr("omio.readers.czi.czi.CziFile", FakeLegacyCziFile)
+    monkeypatch.setattr("omio.readers.czi._validate_czi_subblock_directory", lambda fname: None)
 
     image, md = read_czi(str(dummy), zarr_store=None, verbose=False)
 
@@ -5697,6 +5736,21 @@ def test_bids_batch_process_load_error_is_reported(tmp_path):
     text = result.error_report_path.read_text(encoding="utf-8")
     assert "OMIO_BATCH_FAILED_RAW_FILES" in text
     assert str(img) in text
+
+def test_bids_batch_process_reports_czi_directory_mismatch(tmp_path):
+    project = tmp_path / "project"
+    source_dir = project / "ID001" / "TP000"
+    source_dir.mkdir(parents=True)
+    source = _czi_fixture_with_incomplete_directory(source_dir)
+
+    result = bids_batch_process(project, tag_folder_levels=[("TP",)], verbose=False)
+
+    assert len(result.failed) == 1
+    assert result.failed[0].input_path == source
+    assert result.failed[0].stage == "load"
+    assert "149 unindexed" in result.failed[0].message
+    assert "Open the CZI in Fiji" in result.error_report_path.read_text(encoding="utf-8")
+    assert "CZI image directory mismatch" in result.local_error_report_paths[0].read_text(encoding="utf-8")
 
 def test_bids_batch_process_process_error_is_reported(tmp_path):
     project = tmp_path / "project"
