@@ -9,7 +9,7 @@ Each release is also archived on Zenodo for long-term preservation and citation 
 
 <!-- ### 🔜 OMIO v0.3.4 - UNRELEASED -->
 
-### 🔜 OMIO v0.3.3 - UNRELEASED
+### 🚀 OMIO v0.3.3
 
 Dec 23, 2026
 
