@@ -18,6 +18,19 @@ the `Python Package Index (PyPI) <https://pypi.org/project/omio-microscopy/>`_:
    conda activate omio
    pip install omio-microscopy
 
+Alternatively, `uv <https://docs.astral.sh/uv/getting-started/installation/>`_
+can manage both Python and the virtual environment without Conda. In a fresh
+terminal, run:
+
+.. code-block:: bash
+
+   uv venv --python 3.12
+   uv pip install --python .venv omio-microscopy
+
+Activate ``.venv`` using ``source .venv/bin/activate`` on macOS/Linux or
+``.venv\Scripts\Activate.ps1`` in Windows PowerShell to use OMIO in that
+environment.
+
 
 For developers
 ----------------
@@ -53,6 +66,35 @@ or, to include development dependencies such as testing and documentation tools:
 Avoid mixing local source folders and installed packages with the same name in
 the same working directory, as this can lead to confusing import behavior and
 unexpected imports during development.
+
+Reproducible installation from source
+-------------------------------------
+
+The minimum dependency versions in ``pyproject.toml`` define a conservative
+supported baseline. They are not exact version pins. Ordinary installations
+via pip continue to resolve compatible versions independently.
+
+For a reproducible environment, OMIO includes ``uv.lock`` in the repository.
+It records resolved versions of direct and transitive dependencies, including
+platform-specific alternatives where applicable. From a repository checkout,
+create the environment and run the test suite as follows:
+
+.. code-block:: bash
+
+   git clone https://github.com/FabrizioMusacchio/OMIO.git
+   cd OMIO
+   uv sync --locked --python 3.12 --extra dev
+   uv run --locked --extra dev pytest
+
+The ``--locked`` option prevents automatic changes to the lockfile. Omit
+``--extra dev`` from the sync command if you do not need development tools.
+Use the lockfile from the specific release or commit you want to reproduce.
+Use a recent version of uv (the lockfile was generated and tested with
+uv 0.14.0). Both the locked environment and the declared direct dependency
+minimum versions were tested on macOS (Apple Silicon) with Python 3.12.
+The lockfile does not replace system-level requirements (for example, OS and
+graphics support for napari), and is not required for normal PyPI or Conda
+based installations.
 
 Upgrading OMIO
 --------------

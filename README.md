@@ -50,6 +50,24 @@ conda activate omio_env
 pip install omio-microscopy
 ```
 
+Alternatively, use [uv](https://docs.astral.sh/uv/getting-started/installation/) from a fresh terminal:
+
+```bash
+uv venv --python 3.12
+uv pip install --python .venv omio-microscopy
+```
+
+For a reproducible installation from a repository checkout, use the included `uv.lock`:
+
+```bash
+git clone https://github.com/FabrizioMusacchio/OMIO.git
+cd OMIO
+uv sync --locked --python 3.12 --extra dev
+uv run --locked --extra dev pytest
+```
+
+The lockfile is optional for regular PyPI installations. See the [installation guide](https://omio.readthedocs.io/en/latest/installation.html) for details.
+
 ## Design principles
 OMIO is built around the following principles:
 
