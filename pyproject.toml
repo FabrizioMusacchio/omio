@@ -19,17 +19,17 @@ requires-python = ">=3.12"
 
 
 dependencies = [
-    "numpy",
-    "tifffile",
-    "imagecodecs",
-    "czifile",
-    "zarr",
-    "dask[array]",
-    "numcodecs",
-    "tqdm",
-    "pyyaml",
-    "napari[all]",
-    "ipykernel"
+    "numpy>=2.1",
+    "tifffile>=2026.8.16",
+    "imagecodecs>=2026.8.16",
+    "czifile>=2026.8.16",
+    "zarr>=3.3.0",
+    "dask[array]>=2026.7.1",
+    "numcodecs>=0.16.5",
+    "tqdm>=4.70.0",
+    "pyyaml>=6.0.3",
+    "napari[all]>=0.7.0",
+    "ipykernel>=6.31.0"
 ]
 
 
