@@ -7,7 +7,26 @@ Each release is also archived on Zenodo for long-term preservation and citation 
 
 [![Zenodo Archive](https://img.shields.io/badge/Zenodo%20Archive-10.5281%2Fzenodo.18030883-blue)](https://doi.org/10.5281/zenodo.18030883)
 
-<!-- ### 🔜 OMIO v0.3.3 - UNRELEASED -->
+<!-- ### 🔜 OMIO v0.3.4 - UNRELEASED -->
+
+### 🔜 OMIO v0.3.3 - UNRELEASED
+
+Dec 23, 2026
+
+This release focuses on dependency management and reproducible installations. No functional changes to OMIO's core behavior are introduced.
+
+#### 📃 Changes
+##### 🧩 Changed
+* Declared minimum versions for direct runtime dependencies based on the supported Python 3.12 environment.
+
+##### ✨ Added
+* Added a `uv.lock` file to support reproducible installations from source, including direct and transitive dependency versions.
+
+##### 📚 Documentation
+* Added optional uv-based installation and reproducible environment instructions while retaining the existing Conda and pip workflows.
+
+##### 🧪 Testing and robustness
+* Verified the complete test suite with the locked environment and the declared minimum direct dependency versions on Python 3.12 (macOS, Apple Silicon).
 
 ---
 
